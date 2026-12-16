@@ -122,17 +122,27 @@ export function syncDockHeight(elements: DockHeightElements, expanded: boolean) 
 	const question = expanded ? content.querySelector<HTMLElement>(DOCK_HEIGHT_REGION) : null;
 	const height = (el: HTMLElement) => el.getBoundingClientRect().height;
 	const shellStyle = getComputedStyle(shell);
+	const editor = question && content.querySelector<HTMLElement>("[data-question-editor]");
+	// Budget with the editor at its CSS minimum. Otherwise the previous
+	// fill height would squeeze newly revealed options out of view.
+	const minimum = editor ? pixels(getComputedStyle(editor).minHeight) : 0;
+	const extra = editor ? Math.max(0, height(editor) - minimum) : 0;
+	const naturalQuestion = question ? naturalRegionHeight(question, height(question)) : 0;
 	const budget = dockHeightBudget({
 		columnHeight: column.clientHeight,
 		outsideHeight: Math.max(height(block) - height(viewport), 0),
 		beforeShellHeight: Math.max(height(body) - height(shell), 0),
 		shellBorderHeight: pixels(shellStyle.borderTopWidth) + pixels(shellStyle.borderBottomWidth),
-		contentHeight: height(content),
+		contentHeight: height(content) - extra,
 		questionHeight: question ? height(question) : null,
 		questionPaddingHeight: question ? regionChrome(question) : 0,
 		questionMinContentHeight: question ? minContentHeight(question) : 0,
-		...(question ? { questionNaturalHeight: naturalRegionHeight(question, height(question)) } : {}),
+		questionNaturalHeight: naturalQuestion,
 	});
+	if (editor && budget.questionMaxHeight !== null) {
+		const spare = Math.max(0, budget.questionMaxHeight - naturalQuestion);
+		block.style.setProperty("--question-editor-h", `${minimum + spare}px`);
+	} else block.style.removeProperty("--question-editor-h");
 	if (budget.questionMaxHeight === null) block.style.removeProperty("--dock-max-h");
 	else block.style.setProperty("--dock-max-h", budget.scrollWholeContent ? "none" : `${budget.questionMaxHeight}px`);
 	viewport.style.maxHeight = `${budget.viewportMaxHeight}px`;
@@ -179,6 +189,7 @@ export function useDockHeight({
 		onScrollbarInset(Math.round((column.offsetWidth - column.clientWidth) / 2));
 		if (enabled) syncDockHeight({ column, block, viewport, body, shell, content }, expanded);
 		else {
+			block.style.removeProperty("--question-editor-h");
 			block.style.removeProperty("--dock-max-h");
 			viewport.style.removeProperty("max-height");
 			viewport.style.removeProperty("overflow-y");

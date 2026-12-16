@@ -23,6 +23,7 @@ class TestObserver {
 Object.assign(globalThis, {
 	ResizeObserver: TestObserver,
 	getComputedStyle: (el: HTMLElement) => ({
+		minHeight: el.hasAttribute("data-question-editor") ? "40px" : "0px",
 		borderTopWidth: el.dataset.part === "shell" ? "1px" : "0px",
 		borderBottomWidth: el.dataset.part === "shell" ? "1px" : "0px",
 		paddingTop: el.hasAttribute("data-dock-scroll-area") ? "12px" : "0px",
@@ -195,6 +196,26 @@ describe("measured question/practice DOM and observer lifecycle", () => {
 			assert.equal(part(host, "block").dataset.inset, "10");
 			assert.equal(part(host, "viewport").style.overflowY, "visible");
 			assert.ok(!part(host, "viewport").contains(host.querySelector('[data-testid="toolbar"]')));
+		});
+	});
+	it("fills spare space immediately and gives it back to revealed choices", async () => {
+		await withFixture(async (host, render) => {
+			await render();
+			const block = part(host, "block");
+			const editor = host.querySelector<HTMLElement>("[data-question-editor]")!;
+			editor.dataset.part = "editor";
+			const resize = async (question: number, editor: number) => {
+				Object.assign(sizes, { question, editor, content: question + editor + 80 });
+				await act(async () => observers.at(-1)!.callback());
+				return block.style.getPropertyValue("--question-editor-h");
+			};
+			// 700px minus 32px clearance, 60px toolbar, 2px shell and 80px chrome.
+			assert.equal(await resize(100, 40), "426px");
+			assert.equal(await resize(100, 426), "426px");
+			assert.equal(await resize(300, 426), "226px");
+			assert.equal(await resize(600, 226), "40px");
+			await render({ expanded: false });
+			assert.ok(!block.style.getPropertyValue("--question-editor-h"));
 		});
 	});
 	it("excludes the animated/clamped shell height rather than treating it as answer chrome", async () => {

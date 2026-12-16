@@ -44,7 +44,7 @@ import { blurAfterPointerClick } from "@/components/focus-hygiene";
 import { dockStateKey } from "@/components/dock-state-key";
 import { clearOpeningPrompt, readOpeningPromptEntry, stashOpeningPrompt, OPENING_PROMPT_FAILURE } from "@/components/opening-prompt";
 import { forwardDockWheel, useDockHeight } from "@/components/dock-height";
-import { createDockMorph, createDockWidthMorph } from "@/components/dock-morph";
+import { createDockMorph, createDockWidthMorph, QUESTION_FOLD } from "@/components/dock-morph";
 import { useSettingsSaved } from "@/components/settings-signal";
 import { useAppearance } from "@/components/settings/appearance";
 import { dockContainerMax, layoutFontKey, questionCardGeometry, rootRem, type QuestionLayout } from "@/components/question-layout";
@@ -3095,15 +3095,8 @@ export function DockOverlay({
 	// The fold's CONTENT fade (owner round, 2026-10-05): the shell height
 	// morphs, but the bar↔form content used to hard-swap. A WAAPI fade/rise
 	// on the toggle — no remount, so the question form's state survives.
-	const prevExpandedForFadeRef = useRef(expanded);
-	useIsoLayoutEffect(() => {
-		if (prevExpandedForFadeRef.current === expanded) return;
-		prevExpandedForFadeRef.current = expanded;
-		contentRef.current?.animate(
-			[{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "translateY(0)" }],
-			{ duration: 160, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" },
-		);
-	}, [expanded]);
+	const previousFold = useRef({ mode, expanded });
+	const outgoingFade = useRef<Animation | undefined>(undefined);
 	// The height-morph key (components/dock-state-key.ts): the expanded
 	// term (the fold) belongs to EVERY docked variant — question AND
 	// practice (owner fix, 2026-10-06). Typing growth keeps the key and
@@ -3114,10 +3107,36 @@ export function DockOverlay({
 		// The private controller owns only this shell's height animation. Late
 		// child layout can retarget an opening over its remaining original time;
 		// closing and ordinary typing retain their existing behavior.
-		heightMorphRef.current?.layout(el, stateKey, ownsDock && expanded, measureBlock);
+		const previous = previousFold.current;
+		previousFold.current = { mode, expanded };
+		const toggled = previous.expanded !== expanded;
+		const questionFold = toggled && previous.mode === mode && pending != null;
+		const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+		if (toggled || previous.mode !== mode) outgoingFade.current?.cancel();
+		const content = contentRef.current;
+		if (questionFold && !expanded && !reduce && content) {
+			// The zero-height form stays mounted to preserve the draft. Let it
+			// fade above the incoming bar without affecting its measurement.
+			const outgoing = content.querySelector<HTMLElement>("[data-question-form]")?.animate(
+				{ visibility: ["visible", "visible"], overflow: ["visible", "visible"],
+					transform: [`translateY(-${content.offsetHeight}px)`, "translateY(0)"], opacity: [1, 0] },
+				{ duration: QUESTION_FOLD.duration * 0.65, easing: "ease-out" },
+			);
+			content.querySelector("[data-question-bar]")?.animate(
+				[{ opacity: 0 }, { opacity: 1 }], { delay: QUESTION_FOLD.duration / 2, duration: QUESTION_FOLD.duration / 2, fill: "backwards" },
+			);
+			outgoingFade.current = outgoing;
+		} else if (toggled && !reduce) {
+			content?.animate(
+				[{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "translateY(0)" }],
+				questionFold ? QUESTION_FOLD : { duration: 160, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" },
+			);
+		}
+		heightMorphRef.current?.layout(el, stateKey, ownsDock && expanded, measureBlock,
+			reduce ? { duration: 0, easing: "linear" } : questionFold ? QUESTION_FOLD : undefined);
 	});
 	// The width morph (adaptive question layout): AFTER the height morph has
-	// measured its natural target at the final width; same duration/easing.
+	// measured its natural target at the final width.
 	useIsoLayoutEffect(() => {
 		const el = dockRef.current;
 		if (el) widthMorphRef.current?.layout(el, adaptedW ?? DOCK_W, measureBlock);
