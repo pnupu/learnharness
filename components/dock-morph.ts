@@ -4,6 +4,9 @@ const DURATION = 120;
 const EASING = "cubic-bezier(0.2, 0.8, 0.2, 1)";
 const EPSILON = 1;
 
+// A full-height question travels almost the entire window on a scroll fold.
+export const QUESTION_FOLD = { duration: 320, easing: "cubic-bezier(0.37, 0, 0.25, 1)" };
+
 /** An important inline height overrides WAAPI without cancelling it. Measuring
  * the actual shell preserves CSS max-height clamps, borders and all children.
  * Restore even when layout throws; no measurement style survives this call. */
@@ -33,21 +36,25 @@ export function createDockMorph() {
 	return {
 		/** Offer natural block geometry before starting a transition. Initial
 		 * appearance is instant; same-key typing never animates. */
-		layout(shell: HTMLElement, key: string, opening: boolean, onNaturalLayout: () => void) {
+		layout(shell: HTMLElement, key: string, opening: boolean, onNaturalLayout: () => void, motion = { duration: DURATION, easing: EASING }) {
 			if (previous?.shell === shell && previous.key === key) {
 				if (owned && live(owned.animation)) return;
 				previous.height = shell.getBoundingClientRect().height;
 				onNaturalLayout();
 				return;
 			}
+			// A quick reversal starts from the painted frame, before cancel
+			// exposes the newly mounted destination.
+			const from = owned?.shell === shell && live(owned.animation)
+				? shell.getBoundingClientRect().height : previous?.height;
 			cancel();
 			const height = shell.getBoundingClientRect().height;
 			onNaturalLayout();
-			if (previous?.shell === shell && Math.abs(previous.height - height) > EPSILON) {
+			if (previous?.shell === shell && from !== undefined && motion.duration > 0 && Math.abs(from - height) > EPSILON) {
 				const animation = shell.animate([
-					{ height: `${previous.height}px` }, { height: `${height}px` },
-				], { duration: DURATION, easing: EASING });
-				owned = { shell, key, animation, opening, target: height, duration: DURATION };
+					{ height: `${from}px` }, { height: `${height}px` },
+				], motion);
+				owned = { shell, key, animation, opening, target: height, duration: motion.duration };
 			}
 			previous = { shell, key, height };
 		},

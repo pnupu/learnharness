@@ -280,7 +280,7 @@ export function QuestionDock({
 					}
 				/>
 			)}
-			<div className={expanded ? "dock-variant" : "invisible h-0 overflow-hidden"}>
+			<div data-question-form="" inert={!expanded} className={expanded ? "dock-variant" : "invisible h-0 overflow-hidden"}>
 				<QuestionDockForm
 					hideChoices={hideChoices}
 					viewReader={viewReader}
@@ -358,6 +358,7 @@ export function QuestionDockBar({
 	return (
 		<button
 			type="button"
+			data-question-bar=""
 			data-testid="question-dock-bar"
 			onClick={onExpand}
 			className="dock-variant flex w-full items-center gap-2.5 px-4 py-2.5 text-left text-sm transition-colors hover:bg-accent/40"
@@ -1059,6 +1060,7 @@ function QuestionDockForm({
 					<LearnerImageStrip clipboard={clipboard} />
 					{qd.mode === "text" ? (
 						<PathInput
+							data-question-editor=""
 							onPasteImages={clipboard.onPasteImages}
 							value={text}
 							onValueChange={(value) => {
@@ -1085,10 +1087,11 @@ function QuestionDockForm({
 								}
 							}}
 							placeholder="Type your answer…"
-							className="field-sizing-content lh-input max-h-48 min-h-10 w-full resize-none bg-transparent px-2.5 py-2 outline-none placeholder:text-muted-foreground"
+							className="field-sizing-content lh-input h-[var(--question-editor-h,auto)] min-h-10 w-full resize-none bg-transparent px-2.5 py-2 outline-none placeholder:text-muted-foreground"
 						/>
 					) : (
 						<PathInput
+							data-question-editor=""
 							onPasteImages={clipboard.onPasteImages}
 							ref={thinkingRef}
 							value={thinking}
@@ -1118,7 +1121,7 @@ function QuestionDockForm({
 							}}
 							placeholder="Why this answer? Whatever comes to mind."
 							className={cn(
-								"field-sizing-content lh-input max-h-48 w-full resize-none bg-transparent px-2.5 py-2 outline-none placeholder:text-muted-foreground/70",
+								"field-sizing-content lh-input h-[var(--question-editor-h,auto)] w-full resize-none bg-transparent px-2.5 py-2 outline-none placeholder:text-muted-foreground/70",
 								// Phase-scaled prominence: teaching invites depth,
 								// probing stays quick.
 								phase === "teach" ? "min-h-[4.5rem]" : "min-h-10",

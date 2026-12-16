@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { createDockMorph, naturalDockHeight } from "../components/dock-morph.ts";
+import { createDockMorph, naturalDockHeight, QUESTION_FOLD } from "../components/dock-morph.ts";
 
 // Deterministic CSS/WAAPI geometry seam; browser frame verification is separate.
 function fixture() {
@@ -80,6 +80,25 @@ function fixture() {
 }
 
 describe("dock opening height retargeting", () => {
+	it("reverses a question fold at the current frame and honors reduced motion", () => {
+		const f = fixture();
+		f.natural = 850;
+		f.layout("question:true", true);
+		f.natural = 44;
+		f.morph.layout(f.shell, "question:false", false, () => {}, QUESTION_FOLD);
+		const closing = f.animations.at(-1)!;
+		assert.equal(closing.duration, 320);
+		f.advance(140);
+		f.visible = 490;
+		f.natural = 850;
+		f.morph.layout(f.shell, "question:true", true, () => {}, QUESTION_FOLD);
+		assert.equal(closing.cancelled, true);
+		assert.deepEqual(f.animations.at(-1)!.frames, [{ height: "490px" }, { height: "850px" }]);
+		f.natural = 44;
+		f.morph.layout(f.shell, "question:false", false, () => {}, { duration: 0, easing: "linear" });
+		assert.equal(f.animations.length, 2);
+		assert.equal(f.animations.at(-1)!.cancelled, true);
+	});
 	it("retargets late CodeMirror geometry from the visible height on the SAME animation", () => {
 		const f = fixture();
 		const animation = f.start();
