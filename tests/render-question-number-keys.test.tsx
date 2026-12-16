@@ -15,12 +15,12 @@ let focused: Element | null = null;
 Object.defineProperty(dom.document, "activeElement", { configurable: true, get: () => focused ?? dom.document.body });
 Object.defineProperty(dom.window.HTMLElement.prototype, "focus", { configurable: true, writable: true, value(this: Element) { focused = this; } });
 
-async function exercise(toolName: "quiz" | "ask_user_question", multiSelect: boolean, run: (host: HTMLElement, key: (key: string, target?: HTMLElement, extra?: object) => Promise<Event>, submissions: QuestionAnswerData[]) => Promise<void>) {
+async function exercise(toolName: "quiz" | "probe" | "ask_user_question", multiSelect: boolean, run: (host: HTMLElement, key: (key: string, target?: HTMLElement, extra?: object) => Promise<Event>, submissions: QuestionAnswerData[]) => Promise<void>, hideChoices = false) {
 	const host = document.createElement("div"); document.body.append(host);
 	focused = null;
 	const root = createRoot(host); const submissions: QuestionAnswerData[] = [];
 	try {
-		await act(async () => root.render(<QuestionDock toolName={toolName} toolCallId="number-keys" input={{ question: "Choose", options: [{ label: "Alpha", value: "a" }, { label: "Beta", value: "b" }], correctAnswer: "a", explanation: "A", multiSelect }} expanded dictationClaim={false} onExpand={() => {}} onSubmit={answer => { submissions.push(answer); }} />));
+		await act(async () => root.render(<QuestionDock hideChoices={hideChoices} toolName={toolName} toolCallId="number-keys" input={{ question: "Choose", options: [{ label: "Alpha", value: "a" }, { label: "Beta", value: "b" }], correctAnswer: "a", explanation: "A", multiSelect }} expanded dictationClaim={false} onExpand={() => {}} onSubmit={answer => { submissions.push(answer); }} />));
 		const key = async (key: string, target: HTMLElement = document.body, extra: object = {}) => {
 			const event = new dom.window.Event("keydown", { bubbles: true, cancelable: true });
 			Object.assign(event, { key, ...extra });
@@ -171,3 +171,29 @@ for (const [kind, multiSelect] of [["quiz", false], ["ask", false], ["ask", true
 		assert.equal(stand.options.querySelectorAll("kbd").length, 0, "matches the unnumbered live rows");
 	});
 }
+
+for (const tool of ["probe", "quiz"] as const) {
+	test(`${tool} hides choices and ignores answer keys until reveal`, async () => {
+		await exercise(tool, false, async (host, key, submissions) => {
+			assert.match(host.textContent!, /Choose/);
+			assert.doesNotMatch(host.textContent!, /Alpha|Beta|I don't know/);
+			assert.equal(host.querySelector("[data-kbdrow]"), null);
+			for (const press of ["1", "ArrowDown", " ", "Enter"]) await key(press);
+			assert.equal(submissions.length, 0);
+			const reveal = host.querySelector<HTMLButtonElement>('[data-testid="reveal-choices"]')!;
+			await act(async () => reveal.click());
+			assert.equal(host.querySelectorAll("[data-kbdrow]").length, 3);
+			assert.equal(row(host, 0).getAttribute("aria-checked"), "false");
+			await key("1");
+			await key("Enter");
+			assert.equal(submissions.length, 1);
+		}, true);
+	});
+}
+
+test("hidden choices leaves clarification questions alone", async () => {
+	await exercise("ask_user_question", false, async (host) => {
+		assert.ok(row(host, 0));
+		assert.equal(host.querySelector('[data-testid="reveal-choices"]'), null);
+	}, true);
+});

@@ -45,6 +45,7 @@ import { dockStateKey } from "@/components/dock-state-key";
 import { clearOpeningPrompt, readOpeningPromptEntry, stashOpeningPrompt, OPENING_PROMPT_FAILURE } from "@/components/opening-prompt";
 import { forwardDockWheel, useDockHeight } from "@/components/dock-height";
 import { createDockMorph, createDockWidthMorph } from "@/components/dock-morph";
+import { useSettingsSaved } from "@/components/settings-signal";
 import { useAppearance } from "@/components/settings/appearance";
 import { dockContainerMax, layoutFontKey, questionCardGeometry, rootRem, type QuestionLayout } from "@/components/question-layout";
 import { QueuedSteersBody, type QueuedSteerLine } from "@/components/queued-steers";
@@ -284,6 +285,7 @@ export function Chat({
 	initiallyInFlight,
 	initiallyCompacting = false,
 	initialConfigured = false,
+	hideChoices,
 	kind = "teach",
 }: {
 	chatId: string;
@@ -308,6 +310,7 @@ export function Chat({
 	 *  it (BYOK, owner 2026-09-22). The server gate stays the truth; this
 	 *  only decides whether the pill rides the composer. */
 	initialConfigured?: boolean;
+	hideChoices?: boolean;
 }) {
 	// Reattach plumbing (background-turn runner wave): the hook holds the
 	// settled terminal's callback — a stable ref assigned below, once
@@ -1160,6 +1163,9 @@ export function Chat({
 		sessionId: chatId, kind: kind === "practice" ? "practice" : "teaching", surfaceTarget,
 	}), [citeAction, sideActions, pluginSnapshot.plugins, pluginManager, chatId, kind, surfaceTarget]);
 	const router = useRouter();
+	useSettingsSaved((section) => {
+		if (section === "agent") router.refresh();
+	});
 	const transcriptElementRef = useRef<HTMLElement | null>(null);
 	transcriptElementRef.current = transcriptElement;
 	const citationActions = useMemo<CitationActions>(() => ({
@@ -2258,6 +2264,7 @@ export function Chat({
 					onModelChange={recordSelectedModel}
 					plan={hasPlan ? <PlanMarginalia messages={messages} /> : undefined}
 					onOpenPlan={() => setPlanOpen(true)}
+					hideChoices={hideChoices}
 					requiresReveal={requiresReveal}
 					readingThinking={readingThinkingSeed.value}
 					readingThinkingRevision={readingThinkingSeed.revision}
@@ -2576,6 +2583,7 @@ export function DockOverlay({
 	practice, pluginPractice,
 	compactionRunning,
 	onSubmitThinking,
+	hideChoices,
 	requiresReveal,
 	readingThinking,
 	readingThinkingRevision,
@@ -2636,6 +2644,7 @@ export function DockOverlay({
 	pluginPractice?: Omit<PluginProblemDockProps, "expanded" | "onExpand">;
 	/** (commit, text) — the practice dock's two submit lanes. */
 	onSubmitThinking: (text: string) => void;
+	hideChoices?: boolean;
 	/** Teach-phase pending question: arrives collapsed behind the reveal button (W5). */
 	requiresReveal: boolean;
 	/** The reading-thinking draft (owner 2026-10-03) — owned by ChatView so
@@ -3169,6 +3178,7 @@ export function DockOverlay({
 								</div>
 							) : pending ? (
 								<QuestionDock
+									hideChoices={hideChoices}
 									viewReader={nativeViewReader}
 									toolName={pending.tool as "quiz" | "probe" | "ask_user_question" | "explain" | "recall"}
 									toolCallId={pending.toolCallId}

@@ -193,8 +193,11 @@ export function composeWorkerRequestConcurrency(
  *  free-recall (explain in, quiz out); anything else is multiple choice.
  *  `quiz` itself is never written (mechanics-managed — see quizMechanics
  *  in agent/tools.ts). Pure — exported for tests. */
-export function composeQuizMechanics(agent: AgentSettings | undefined, mechanics: "choice" | "free"): AgentSettings {
-	return { ...agent, tools: { ...agent?.tools, explain: mechanics === "free" } };
+export function composeQuizMechanics(agent: AgentSettings | undefined, mechanics: "choice" | "hidden" | "free"): AgentSettings {
+	const next = { ...agent, tools: { ...agent?.tools, explain: mechanics === "free" } };
+	if (mechanics === "hidden") next.hideChoices = true;
+	else delete next.hideChoices;
+	return next;
 }
 
 /** Compose the prober graph-tools toggle (wave 7): its own key in the
@@ -806,7 +809,7 @@ export function AgentSection({
 				{/* The quizzing mechanic (owner 2026-09-27): segmented — exactly one
 				    of Multiple choice / Free recall is active; the choice swaps which
 				    quizzing tool BOTH agents carry (prober checks + teach checks).
-				    Persisted as agent.tools.explain; absent = Multiple choice. */}
+				    Hidden choices keeps the same tools and changes only the pending card. */}
 				{(() => {
 					const free = agent?.tools?.explain === true;
 					return (
@@ -816,8 +819,8 @@ export function AgentSection({
 							testid="quiz-mechanics-row"
 						>
 							<SettingsSegmentedControl label="Quizzing mechanics" testidPrefix="quiz-mechanics"
-								options={[{ value: "choice", label: "Multiple choice" }, { value: "free", label: "Free recall" }]}
-								value={free ? "free" : "choice"} onChange={(next) => onSectionChange(composeQuizMechanics(agent, next))} />
+								options={[{ value: "choice", label: "Multiple choice" }, { value: "hidden", label: "Hidden choices" }, { value: "free", label: "Free recall" }]}
+								value={free ? "free" : agent?.hideChoices ? "hidden" : "choice"} onChange={(next) => onSectionChange(composeQuizMechanics(agent, next))} />
 						</SettingsRow>
 					);
 				})()}
