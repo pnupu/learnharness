@@ -373,6 +373,8 @@ export function sanitizeDictationSettings(raw: Record<string, unknown>): Dictati
 
 /** Agent settings — everything about the non-conversation machinery. */
 export interface AgentSettings {
+	/** Keep native quiz and probe options out of view until requested. */
+	hideChoices?: boolean;
 	/** Maximum simultaneous background-worker model requests (default 8).
 	 *  Direct conversations bypass this limit. Positive safe integers only:
 	 *  no arbitrary ceiling, rounding, or clamping. */
@@ -802,6 +804,7 @@ function sanitizeBooleanMap(raw: unknown): Record<string, boolean> | undefined {
 
 function sanitizeAgent(raw: Record<string, unknown>): AgentSettings {
 	const out: AgentSettings = {};
+	if (raw.hideChoices === true) out.hideChoices = true;
 	// Invalid disk values drop: absence resolves to 8, never a silent clamp.
 	if (typeof raw.workerRequestConcurrency === "number" && Number.isSafeInteger(raw.workerRequestConcurrency) && raw.workerRequestConcurrency > 0) {
 		out.workerRequestConcurrency = raw.workerRequestConcurrency;

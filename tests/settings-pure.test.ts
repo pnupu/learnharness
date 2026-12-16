@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { appearanceVars, resolveAppearance, staleVarNames } from "../components/settings/appearance.tsx";
 import { clearColorOverrides, colorOverride, composeColorOverride } from "../components/settings/appearance-section.tsx";
-import { BUILTIN_THEMES, DEFAULT_THEME } from "../src/core";
+import { BUILTIN_THEMES, DEFAULT_THEME, sanitizeUserSettings } from "../src/core";
 import {
 	composePromptSwitch,
 	composeSearchEngine,
@@ -461,6 +461,14 @@ describe("sectionedSegments — actual per-agent prompt membership", () => {
 // ─── the quizzing-mechanics segmented control (owner 2026-09-27) ───────────
 
 describe("composeQuizMechanics (the segmented control's write)", () => {
+	it("stores hidden choices without enabling free recall and clears it on a mode switch", () => {
+		const hidden = composeQuizMechanics({ tools: { explain: true } }, "hidden");
+		assert.equal(hidden.tools?.explain, false);
+		assert.equal(sanitizeUserSettings({ agent: hidden })?.agent?.hideChoices, true);
+		for (const mode of ["free", "choice"] as const) {
+			assert.equal(composeQuizMechanics(hidden, mode).hideChoices, undefined);
+		}
+	});
 	it("free recall writes explain:true; multiple choice writes explain:false — nothing else moves", () => {
 		const before: AgentSettings = { tools: { research: false }, prompts: { teacher: true } } as AgentSettings;
 		const free = composeQuizMechanics(before, "free");

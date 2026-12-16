@@ -37,6 +37,10 @@ describe("parseGeneralSettingsBody", () => {
 });
 
 describe("parseAgentSettingsBody", () => {
+	it("accepts only a boolean for hideChoices", () => {
+		assert.deepEqual(parseAgentSettingsBody({ hideChoices: true }), { ok: true, settings: { hideChoices: true } });
+		assert.equal(parseAgentSettingsBody({ hideChoices: "false" }).ok, false);
+	});
 	it("worker concurrency accepts positive safe integers only; absent resets to the default", () => {
 		for (const value of [1, 8, 100_000, Number.MAX_SAFE_INTEGER]) {
 			assert.deepEqual(parseAgentSettingsBody({ workerRequestConcurrency: value, tools: { research: false } }), {

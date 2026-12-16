@@ -163,6 +163,7 @@ export function questionCardStandIn(doc: Document, c: QuestionCardContent): { qu
  */
 
 export interface QuestionDockProps {
+	hideChoices?: boolean;
 	/** Private click-time view read: no draft save or dictation flush. */
 	viewReader?: ViewReaderRef<NativeQuestionViewState>;
 	toolName: "quiz" | "probe" | "ask_user_question" | "explain" | "recall";
@@ -215,6 +216,7 @@ export interface QuestionDockProps {
 }
 
 export function QuestionDock({
+	hideChoices,
 	viewReader,
 	toolName,
 	toolCallId,
@@ -280,6 +282,7 @@ export function QuestionDock({
 			)}
 			<div className={expanded ? "dock-variant" : "invisible h-0 overflow-hidden"}>
 				<QuestionDockForm
+					hideChoices={hideChoices}
 					viewReader={viewReader}
 					toolName={toolName}
 					toolCallId={toolCallId}
@@ -376,6 +379,7 @@ export function QuestionDockBar({
 
 /** The expanded question: label, question, options, and the unified bottom row. */
 function QuestionDockForm({
+	hideChoices,
 	viewReader,
 	toolName,
 	toolCallId,
@@ -515,7 +519,9 @@ function QuestionDockForm({
 			? text.trim().length > 0 || clipboard.images.length > 0
 			: sel.dontKnow || (sel.otherSelected && other.trim().length > 0) || sel.selected.size > 0;
 
-	const canSubmit = nativeCanSubmit || hasPendingInput?.(qd) === true;
+	const [revealedId, setRevealedId] = useState<string | null>(null);
+	const concealed = hideChoices && kind === "quiz" && revealedId !== qd.id;
+	const canSubmit = !concealed && (nativeCanSubmit || hasPendingInput?.(qd) === true);
 	const currentQuestion = useRef(qd); currentQuestion.current = qd;
 	const mounted = useRef(true);
 	useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
@@ -615,7 +621,7 @@ function QuestionDockForm({
 	// ask → Other (a question never has both). Text mode (ask/explain)
 	// has no rows — the composer IS the answer surface.
 	const optionCount = qd.mode === "text" ? 0 : qd.options.length;
-	const rowCount = qd.mode === "text" ? 0 : optionCount + 1;
+	const rowCount = concealed || qd.mode === "text" ? 0 : optionCount + 1;
 
 	const kbdAct = (idx: number, event: KeyboardEvent) => {
 		if (idx < optionCount) toggle(idx);
@@ -792,9 +798,9 @@ function QuestionDockForm({
 	// in the transcript uses the same one. The thinking field is never an
 	// input, so typing cannot trigger a re-measure.
 	const layout = useQuestionLayout({
-		cacheId: qd.id,
+		cacheId: concealed ? `${qd.id}:concealed` : qd.id,
 		request: layoutRequest ?? null,
-		identity: qd,
+		identity: concealed ? "concealed" : qd,
 		live: () => {
 			const root = rootRef.current;
 			const question = questionPartRef.current;
@@ -877,7 +883,13 @@ function QuestionDockForm({
 			)}
 		</div>
 	);
-	const optionList = qd.mode === "text" ? null : (
+	const optionList = qd.mode === "text" ? null : concealed ? (
+		<div ref={optionsRef} data-question-options="" className={QC_OPTION_LIST}>
+			<Button type="button" variant="outline" data-testid="reveal-choices" onClick={() => setRevealedId(qd.id)}>
+				Reveal choices
+			</Button>
+		</div>
+	) : (
 		<div ref={optionsRef} data-question-options="">
 			<div className={QC_OPTION_LIST} role={qd.mode === "multi-select" ? "group" : "radiogroup"}>
 				{qd.options.map((opt, i) => {

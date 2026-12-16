@@ -162,6 +162,10 @@ export function parseAgentSettingsBody(body: unknown): SettingsBodyResult<AgentS
 	const raw = asRecord(body);
 	if (!raw) return { ok: false, error: "Invalid JSON body" };
 	const settings: AgentSettings = {};
+	if (raw.hideChoices !== undefined) {
+		if (typeof raw.hideChoices !== "boolean") return { ok: false, error: "hideChoices must be a boolean" };
+		if (raw.hideChoices) settings.hideChoices = true;
+	}
 	if (raw.workerRequestConcurrency !== undefined) {
 		if (typeof raw.workerRequestConcurrency !== "number" || !Number.isSafeInteger(raw.workerRequestConcurrency) || raw.workerRequestConcurrency <= 0) {
 			return { ok: false, error: "workerRequestConcurrency must be a positive, safely representable whole number" };
